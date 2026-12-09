@@ -32,6 +32,16 @@ class SnapTileService : TileService() {
 
     private fun performTileClick() {
         val delayMs = Prefs.getShadeDelayMs(this)
+
+        if (Prefs.isRootEnabled(this)) {
+            RootHelper.captureFromTile(
+                context = applicationContext,
+                delayMs = delayMs,
+                onFallbackCollapse = { collapseAndLaunchProxy(fromShade = true) }
+            )
+            return
+        }
+
         val service = SnapAccessibilityService.instance
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && service != null) {

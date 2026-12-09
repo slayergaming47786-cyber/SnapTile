@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -20,9 +21,21 @@ import java.util.concurrent.TimeUnit
 
 object ScreenshotSaver {
 
+    private val PNG_MAGIC = byteArrayOf(
+        0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+    )
+
     fun buildFileName(timestampMs: Long = System.currentTimeMillis()): String {
         val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
         return "Screenshot_${sdf.format(Date(timestampMs))}.png"
+    }
+
+    fun isValidPngHeader(bytes: ByteArray): Boolean {
+        if (bytes.size < PNG_MAGIC.size) return false
+        for (i in PNG_MAGIC.indices) {
+            if (bytes[i] != PNG_MAGIC[i]) return false
+        }
+        return true
     }
 
     /**
@@ -49,15 +62,37 @@ object ScreenshotSaver {
     }
 
     fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Uri? {
-        val fileName = buildFileName()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveViaMediaStore(context, bitmap, fileName)
-        } else {
-            saveViaLegacyStorage(context, bitmap, fileName)
+        return saveToGallery(context) { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
     }
 
-    private fun saveViaMediaStore(context: Context, bitmap: Bitmap, fileName: String): Uri? {
+    fun savePngBytesToGallery(context: Context, pngBytes: ByteArray): Uri? {
+        if (!isValidPngHeader(pngBytes)) return null
+        return saveToGallery(context) { out ->
+            out.write(pngBytes)
+            out.flush()
+            true
+        }
+    }
+
+    private fun saveToGallery(
+        context: Context,
+        writer: (OutputStream) -> Boolean
+    ): Uri? {
+        val fileName = buildFileName()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveViaMediaStore(context, fileName, writer)
+        } else {
+            saveViaLegacyStorage(context, fileName, writer)
+        }
+    }
+
+    private fun saveViaMediaStore(
+        context: Context,
+        fileName: String,
+        writer: (OutputStream) -> Boolean
+    ): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -73,8 +108,8 @@ object ScreenshotSaver {
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
         return try {
             resolver.openOutputStream(uri)?.use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                    throw IllegalStateException("PNG compression failed")
+                if (!writer(out)) {
+                    throw IllegalStateException("PNG write failed")
                 }
             } ?: throw IllegalStateException("Could not open output stream")
 
@@ -89,7 +124,11 @@ object ScreenshotSaver {
     }
 
     @Suppress("DEPRECATION")
-    private fun saveViaLegacyStorage(context: Context, bitmap: Bitmap, fileName: String): Uri? {
+    private fun saveViaLegacyStorage(
+        context: Context,
+        fileName: String,
+        writer: (OutputStream) -> Boolean
+    ): Uri? {
         val picturesDir =
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
         val screenshotsDir = File(picturesDir, "Screenshots")
@@ -100,7 +139,7 @@ object ScreenshotSaver {
         val outFile = File(screenshotsDir, fileName)
         try {
             FileOutputStream(outFile).use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                if (!writer(out)) {
                     return null
                 }
             }

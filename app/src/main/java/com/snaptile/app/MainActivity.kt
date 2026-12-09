@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Switch
@@ -32,6 +33,11 @@ class MainActivity : Activity() {
     private lateinit var btnEnableAccessibility: Button
     private lateinit var btnAppInfo: Button
     private lateinit var tvRestrictedHint: TextView
+    private lateinit var switchRootMode: Switch
+    private lateinit var layoutRootMethods: LinearLayout
+    private lateinit var rgRootMethod: RadioGroup
+    private lateinit var rbRootKeyevent: RadioButton
+    private lateinit var rbRootScreencap: RadioButton
     private lateinit var switchNotifTrigger: Switch
     private lateinit var btnAddShortcut: Button
     private lateinit var btnTestCapture: Button
@@ -51,6 +57,11 @@ class MainActivity : Activity() {
         btnEnableAccessibility = findViewById(R.id.btn_enable_accessibility)
         btnAppInfo = findViewById(R.id.btn_app_info)
         tvRestrictedHint = findViewById(R.id.tv_restricted_hint)
+        switchRootMode = findViewById(R.id.switch_root_mode)
+        layoutRootMethods = findViewById(R.id.layout_root_methods)
+        rgRootMethod = findViewById(R.id.rg_root_method)
+        rbRootKeyevent = findViewById(R.id.rb_root_keyevent)
+        rbRootScreencap = findViewById(R.id.rb_root_screencap)
         switchNotifTrigger = findViewById(R.id.switch_notif_trigger)
         btnAddShortcut = findViewById(R.id.btn_add_shortcut)
         btnTestCapture = findViewById(R.id.btn_test_capture)
@@ -60,7 +71,7 @@ class MainActivity : Activity() {
         rbDelaySlow = findViewById(R.id.rb_delay_slow)
 
         setupListeners()
-        bindDelaySelection()
+        bindSelections()
     }
 
     override fun onResume() {
@@ -80,6 +91,46 @@ class MainActivity : Activity() {
                 data = Uri.fromParts("package", packageName, null)
             }
             startActivity(intent)
+        }
+
+        switchRootMode.setOnCheckedChangeListener { _, isChecked ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            if (isChecked) {
+                switchRootMode.isEnabled = false
+                RootHelper.requestRootAccess { granted ->
+                    switchRootMode.isEnabled = true
+                    if (granted) {
+                        Prefs.setRootEnabled(this, true)
+                        Toast.makeText(this, R.string.toast_root_granted, Toast.LENGTH_SHORT).show()
+                        if (Prefs.getRootMethod(this) == Prefs.ROOT_METHOD_SCREENCAP) {
+                            ensureLegacyStoragePermission()
+                        }
+                    } else {
+                        Prefs.setRootEnabled(this, false)
+                        syncingSwitch = true
+                        switchRootMode.isChecked = false
+                        syncingSwitch = false
+                        Toast.makeText(this, R.string.toast_root_denied, Toast.LENGTH_SHORT).show()
+                    }
+                    refreshUi()
+                }
+            } else {
+                Prefs.setRootEnabled(this, false)
+                refreshUi()
+            }
+        }
+
+        rgRootMethod.setOnCheckedChangeListener { _, checkedId ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            val method = if (checkedId == R.id.rb_root_screencap) {
+                Prefs.ROOT_METHOD_SCREENCAP
+            } else {
+                Prefs.ROOT_METHOD_KEYEVENT
+            }
+            Prefs.setRootMethod(this, method)
+            if (method == Prefs.ROOT_METHOD_SCREENCAP) {
+                ensureLegacyStoragePermission()
+            }
         }
 
         switchNotifTrigger.setOnCheckedChangeListener { _, isChecked ->
@@ -108,16 +159,24 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun bindDelaySelection() {
+    private fun bindSelections() {
         when (Prefs.getShadeDelayMs(this)) {
             200L -> rbDelayFast.isChecked = true
             550L -> rbDelaySlow.isChecked = true
             else -> rbDelayNormal.isChecked = true
         }
+        syncingSwitch = true
+        if (Prefs.getRootMethod(this) == Prefs.ROOT_METHOD_SCREENCAP) {
+            rbRootScreencap.isChecked = true
+        } else {
+            rbRootKeyevent.isChecked = true
+        }
+        syncingSwitch = false
     }
 
     private fun refreshUi() {
         val sdk = Build.VERSION.SDK_INT
+        val rootEnabled = Prefs.isRootEnabled(this)
 
         // Quick Settings Tile availability (Android 7.0+ / API 24+)
         if (sdk >= Build.VERSION_CODES.N) {
@@ -129,8 +188,23 @@ class MainActivity : Activity() {
             tvQsManualHint.visibility = View.GONE
         }
 
-        // Accessibility native screenshot availability (Android 9.0+ / API 28+)
-        if (sdk >= Build.VERSION_CODES.P) {
+        // Sync root switch and method visibility
+        if (switchRootMode.isChecked != rootEnabled) {
+            syncingSwitch = true
+            switchRootMode.isChecked = rootEnabled
+            syncingSwitch = false
+        }
+        layoutRootMethods.visibility = if (rootEnabled) View.VISIBLE else View.GONE
+
+        // Status badge & Accessibility controls
+        if (rootEnabled) {
+            tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_ok)
+            tvStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.snaptile_badge_ok_fg))
+            tvStatusBadge.setText(R.string.status_root_on)
+            btnEnableAccessibility.visibility = View.GONE
+            btnAppInfo.visibility = View.GONE
+            tvRestrictedHint.visibility = View.GONE
+        } else if (sdk >= Build.VERSION_CODES.P) {
             val a11yActive =
                 SnapAccessibilityService.isRunning() || SnapAccessibilityService.isEnabledInSettings(this)
             if (a11yActive) {
@@ -198,6 +272,19 @@ class MainActivity : Activity() {
         Toast.makeText(this, R.string.qs_manual_hint, Toast.LENGTH_LONG).show()
     }
 
+    private fun ensureLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                REQ_STORAGE
+            )
+        }
+    }
+
     private fun ensureNotificationPermissionAndShow() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -224,7 +311,13 @@ class MainActivity : Activity() {
                 NotificationHelper.showTriggerNotification(this)
             } else {
                 Prefs.setNotifTriggerEnabled(this, false)
+                syncingSwitch = true
                 switchNotifTrigger.isChecked = false
+                syncingSwitch = false
+            }
+        } else if (requestCode == REQ_STORAGE) {
+            if (grantResults.isEmpty() || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, R.string.toast_storage_denied, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -256,5 +349,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_NOTIFICATIONS = 3001
+        private const val REQ_STORAGE = 3002
     }
 }

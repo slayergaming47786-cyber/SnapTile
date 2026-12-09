@@ -41,6 +41,26 @@ class CaptureProxyActivity : Activity() {
         val fromShade = triggerIntent?.getBooleanExtra(EXTRA_FROM_SHADE, true) ?: true
         val delayMs = if (fromShade) Prefs.getShadeDelayMs(this) else 120L
 
+        if (Prefs.isRootEnabled(this)) {
+            if (Prefs.getRootMethod(this) == Prefs.ROOT_METHOD_SCREENCAP &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    REQ_STORAGE
+                )
+                return
+            }
+            handler.postDelayed({
+                RootHelper.captureNow(applicationContext)
+                finishSilently()
+            }, delayMs)
+            return
+        }
+
         val accessibility = SnapAccessibilityService.instance
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && accessibility != null) {
             accessibility.captureNativeScreenshot(
@@ -83,7 +103,12 @@ class CaptureProxyActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_STORAGE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                requestProjection()
+                if (Prefs.isRootEnabled(this)) {
+                    RootHelper.captureNow(applicationContext)
+                    finishSilently()
+                } else {
+                    requestProjection()
+                }
             } else {
                 Toast.makeText(this, R.string.toast_storage_denied, Toast.LENGTH_SHORT).show()
                 finishSilently()

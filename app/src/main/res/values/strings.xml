@@ -23,6 +23,9 @@
 
     <string name="toast_saved">Screenshot saved to Gallery</string>
     <string name="toast_failed">Could not capture screenshot</string>
+    <string name="toast_root_failed">Root screenshot failed — try switching Root Method</string>
+    <string name="toast_root_granted">Root access granted! Screen recording won\'t stop.</string>
+    <string name="toast_root_denied">Root (su) access not granted</string>
     <string name="toast_storage_denied">Storage permission is required to save screenshots</string>
     <string name="toast_tile_added">Quick Settings tile added!</string>
     <string name="toast_tile_already_added">Quick Settings tile is already added</string>
@@ -32,8 +35,15 @@
     <string name="hero_subtitle">Ultra-light 1-tap Screenshot Tile for Android 5 to 17+</string>
     <string name="status_native_on">1-Tap Silent Mode Active (Accessibility)</string>
     <string name="status_native_off">Accessibility Off — Tap below for 0-popup 1-tap mode</string>
+    <string name="status_root_on">Root Mode Active (Safe During Screen Recording)</string>
     <string name="status_legacy">Compatibility Mode (Android %s)</string>
     <string name="ram_note">Idle RAM: ~0 MB (runs only when tapped)</string>
+
+    <string name="switch_root_mode">Root Mode (No Screen-Rec Conflict)</string>
+    <string name="switch_root_mode_desc">For rooted Android 5–17+: takes native screenshot without stopping active screen recording</string>
+    <string name="root_method_label">Root Capture Method</string>
+    <string name="root_method_keyevent">System Key (Power + Vol Down style)</string>
+    <string name="root_method_screencap">Root Screencap (Works on all ROMs)</string>
 
     <string name="btn_add_tile">Add Quick Settings Tile</string>
     <string name="btn_enable_accessibility">Enable 1-Tap Mode (Accessibility)</string>
