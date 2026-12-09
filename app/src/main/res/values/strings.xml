@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SnapTile</string>
+    <string name="tile_label">Screenshot</string>
+    <string name="tile_subtitle">Tap to capture</string>
+    <string name="shortcut_label">Screenshot</string>
+    <string name="widget_label">Screenshot (1x1)</string>
+
+    <string name="accessibility_description">SnapTile uses Accessibility only to trigger Android\'s built-in 1-tap screenshot and collapse the notification shade. It never reads screen text, passwords, or app content.</string>
+
+    <string name="channel_trigger_name">Quick Screenshot Trigger</string>
+    <string name="channel_trigger_desc">Optional persistent notification button for 1-tap screenshots (ideal for Android 5–6).</string>
+    <string name="channel_capture_name">Screenshot Status</string>
+    <string name="channel_capture_desc">Shows capture progress and saved screenshot confirmation.</string>
+
+    <string name="notif_trigger_title">SnapTile Ready</string>
+    <string name="notif_trigger_text">Tap to take a screenshot (0 background RAM)</string>
+    <string name="notif_trigger_action">Capture</string>
+
+    <string name="notif_capturing">Capturing screenshot…</string>
+    <string name="notif_saved_title">Screenshot saved</string>
+    <string name="notif_saved_text">Saved to Pictures/Screenshots</string>
+
+    <string name="toast_saved">Screenshot saved to Gallery</string>
+    <string name="toast_failed">Could not capture screenshot</string>
+    <string name="toast_storage_denied">Storage permission is required to save screenshots</string>
+    <string name="toast_tile_added">Quick Settings tile added!</string>
+    <string name="toast_tile_already_added">Quick Settings tile is already added</string>
+    <string name="toast_shortcut_requested">Home screen shortcut added</string>
+    <string name="toast_shortcut_unsupported">Long-press your Home screen to add the SnapTile widget</string>
+
+    <string name="hero_subtitle">Ultra-light 1-tap Screenshot Tile for Android 5 to 17+</string>
+    <string name="status_native_on">1-Tap Silent Mode Active (Accessibility)</string>
+    <string name="status_native_off">Accessibility Off — Tap below for 0-popup 1-tap mode</string>
+    <string name="status_legacy">Compatibility Mode (Android %s)</string>
+    <string name="ram_note">Idle RAM: ~0 MB (runs only when tapped)</string>
+
+    <string name="btn_add_tile">Add Quick Settings Tile</string>
+    <string name="btn_enable_accessibility">Enable 1-Tap Mode (Accessibility)</string>
+    <string name="btn_app_info">Open App Info (Restricted Settings)</string>
+    <string name="btn_test_capture">Test Screenshot Now</string>
+    <string name="btn_add_shortcut">Add Home Screen Shortcut</string>
+
+    <string name="switch_notif_trigger">Notification Quick Button</string>
+    <string name="switch_notif_trigger_desc">Recommended for Android 5–6 or extra quick access from the shade</string>
+
+    <string name="delay_label">Shade Close Delay</string>
+    <string name="delay_fast">Fast (200 ms)</string>
+    <string name="delay_normal">Normal (350 ms)</string>
+    <string name="delay_slow">Safe (550 ms)</string>
+
+    <string name="restricted_hint">Android 13+ sideload tip: If Accessibility is greyed out, tap "Open App Info" → 3-dot menu (top-right) → "Allow restricted settings".</string>
+    <string name="qs_manual_hint">Android 7–12: Pull down Quick Settings → tap Edit (pencil) → drag "Screenshot" into your active tiles.</string>
+</resources>
