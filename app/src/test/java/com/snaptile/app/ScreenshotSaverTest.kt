@@ -9,9 +9,8 @@ class ScreenshotSaverTest {
     @Test
     fun buildFileName_matchesExpectedPattern() {
         val name = ScreenshotSaver.buildFileName(1700000000000L)
-        assertTrue(name.startsWith("Screenshot_"))
-        assertTrue(name.endsWith(".png"))
-        assertEquals(26, name.length)
+        assertTrue(Regex("^Screenshot_\\d{8}_\\d{6}\\.png$").matches(name))
+        assertEquals(30, name.length)
     }
 
     @Test
