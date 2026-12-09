@@ -1,6 +1,7 @@
 package com.snaptile.app
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -8,6 +9,7 @@ import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 object RootHelper {
 
@@ -19,13 +21,8 @@ object RootHelper {
             val granted = try {
                 val process = ProcessBuilder("su", "-c", "id").start()
                 val out = process.inputStream.bufferedReader().use { it.readText() }
-                val finished = process.waitFor(5, TimeUnit.SECONDS)
-                if (!finished) {
-                    process.destroy()
-                    false
-                } else {
-                    process.exitValue() == 0 && out.contains("uid=0")
-                }
+                val finished = waitForProcess(process, 5000L)
+                finished && process.exitValue() == 0 && out.contains("uid=0")
             } catch (_: Exception) {
                 false
             }
@@ -88,13 +85,7 @@ object RootHelper {
     private fun runSuCommand(command: String): Boolean {
         return try {
             val process = ProcessBuilder("su", "-c", command).start()
-            val finished = process.waitFor(5, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroy()
-                false
-            } else {
-                process.exitValue() == 0
-            }
+            waitForProcess(process, 5000L) && process.exitValue() == 0
         } catch (_: Exception) {
             false
         }
@@ -112,16 +103,38 @@ object RootHelper {
                     buffer.write(chunk, 0, read)
                 }
             }
-            val finished = process.waitFor(8, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroy()
+            if (!waitForProcess(process, 8000L) || process.exitValue() != 0) {
                 return null
             }
-            if (process.exitValue() != 0) return null
             val bytes = buffer.toByteArray()
             if (ScreenshotSaver.isValidPngHeader(bytes)) bytes else null
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun waitForProcess(process: Process, timeoutMs: Long): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                process.destroy()
+                return false
+            }
+            return true
+        }
+        val timedOut = AtomicBoolean(false)
+        val killer = Runnable {
+            timedOut.set(true)
+            process.destroy()
+        }
+        mainHandler.postDelayed(killer, timeoutMs)
+        return try {
+            process.waitFor()
+            !timedOut.get()
+        } catch (_: InterruptedException) {
+            false
+        } finally {
+            mainHandler.removeCallbacks(killer)
         }
     }
 
