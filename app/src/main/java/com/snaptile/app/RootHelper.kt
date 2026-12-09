@@ -5,16 +5,22 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 object RootHelper {
 
+    private const val EXIT_COLLAPSE_UNSUPPORTED = 42
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun formatSleepSeconds(delayMs: Long): String {
+        val clamped = delayMs.coerceAtLeast(100L)
+        return String.format(Locale.US, "%.2f", clamped / 1000.0)
+    }
 
     fun requestRootAccess(callback: (Boolean) -> Unit) {
         executor.execute {
@@ -31,9 +37,9 @@ object RootHelper {
     }
 
     /**
-     * Collapses Quick Settings via `cmd statusbar collapse` (no Activity focus change)
-     * and triggers root capture after [delayMs]. Calls [onFallbackCollapse] on the main
-     * thread if shell statusbar collapse is unsupported on the device ROM.
+     * Runs collapse + delay + capture in a single `su -c` invocation to minimize latency
+     * and avoid multiple superuser grant toasts. Falls back to [onFallbackCollapse] if
+     * `cmd statusbar collapse` exits with [EXIT_COLLAPSE_UNSUPPORTED].
      */
     fun captureFromTile(
         context: Context,
@@ -41,15 +47,49 @@ object RootHelper {
         onFallbackCollapse: () -> Unit
     ) {
         val appContext = context.applicationContext
+        val method = Prefs.getRootMethod(appContext)
+        val sleepSec = formatSleepSeconds(delayMs)
+        val sleepCmd = "(sleep $sleepSec 2>/dev/null || sleep 1)"
+
         executor.execute {
-            val collapsed = runSuCommand("cmd statusbar collapse")
-            if (!collapsed) {
-                mainHandler.post { onFallbackCollapse() }
-                return@execute
+            if (method == Prefs.ROOT_METHOD_KEYEVENT) {
+                val script =
+                    "cmd statusbar collapse >/dev/null 2>&1 || exit $EXIT_COLLAPSE_UNSUPPORTED; " +
+                        "$sleepCmd; input keyevent ${KeyEvent.KEYCODE_SYSRQ}"
+                val exit = runSuExitCode(script, 6000L)
+                if (exit == EXIT_COLLAPSE_UNSUPPORTED) {
+                    mainHandler.post { onFallbackCollapse() }
+                    return@execute
+                }
+                mainHandler.post {
+                    if (exit == 0) {
+                        FeedbackHelper.vibrateOnCapture(appContext)
+                    } else {
+                        FeedbackHelper.notifyFailure(appContext, R.string.toast_root_failed)
+                    }
+                }
+            } else {
+                val script =
+                    "cmd statusbar collapse >/dev/null 2>&1 || exit $EXIT_COLLAPSE_UNSUPPORTED; " +
+                        "$sleepCmd; screencap -p"
+                val (exit, pngBytes) = runSuCapturePng(script, 9000L)
+                if (exit == EXIT_COLLAPSE_UNSUPPORTED) {
+                    mainHandler.post { onFallbackCollapse() }
+                    return@execute
+                }
+                val saved = if (exit == 0 && pngBytes != null) {
+                    ScreenshotSaver.savePngBytesToGallery(appContext, pngBytes)
+                } else {
+                    null
+                }
+                mainHandler.post {
+                    if (saved != null) {
+                        FeedbackHelper.notifySaved(appContext, saved.uri, saved.mimeType)
+                    } else {
+                        FeedbackHelper.notifyFailure(appContext, R.string.toast_root_failed)
+                    }
+                }
             }
-            mainHandler.postDelayed({
-                captureNow(appContext)
-            }, delayMs.coerceAtLeast(100L))
         }
     }
 
@@ -59,41 +99,45 @@ object RootHelper {
         executor.execute {
             if (method == Prefs.ROOT_METHOD_KEYEVENT) {
                 val ok = runSuCommand("input keyevent ${KeyEvent.KEYCODE_SYSRQ}")
-                if (!ok) {
-                    showToast(appContext, R.string.toast_root_failed)
+                mainHandler.post {
+                    if (ok) {
+                        FeedbackHelper.vibrateOnCapture(appContext)
+                    } else {
+                        FeedbackHelper.notifyFailure(appContext, R.string.toast_root_failed)
+                    }
                 }
             } else {
-                val pngBytes = runSuCapturePng()
-                val uri = if (pngBytes != null) {
+                val (exit, pngBytes) = runSuCapturePng("screencap -p", 8000L)
+                val saved = if (exit == 0 && pngBytes != null) {
                     ScreenshotSaver.savePngBytesToGallery(appContext, pngBytes)
                 } else {
                     null
                 }
                 mainHandler.post {
-                    if (uri != null) {
-                        NotificationHelper.showSavedNotification(appContext, uri)
-                        Toast.makeText(appContext, R.string.toast_saved, Toast.LENGTH_SHORT).show()
+                    if (saved != null) {
+                        FeedbackHelper.notifySaved(appContext, saved.uri, saved.mimeType)
                     } else {
-                        Toast.makeText(appContext, R.string.toast_root_failed, Toast.LENGTH_SHORT)
-                            .show()
+                        FeedbackHelper.notifyFailure(appContext, R.string.toast_root_failed)
                     }
                 }
             }
         }
     }
 
-    private fun runSuCommand(command: String): Boolean {
+    fun runSuCommand(command: String): Boolean = runSuExitCode(command, 5000L) == 0
+
+    private fun runSuExitCode(command: String, timeoutMs: Long): Int {
         return try {
             val process = ProcessBuilder("su", "-c", command).start()
-            waitForProcess(process, 5000L) && process.exitValue() == 0
+            if (!waitForProcess(process, timeoutMs)) -1 else process.exitValue()
         } catch (_: Exception) {
-            false
+            -1
         }
     }
 
-    private fun runSuCapturePng(): ByteArray? {
+    private fun runSuCapturePng(command: String, timeoutMs: Long): Pair<Int, ByteArray?> {
         return try {
-            val process = ProcessBuilder("su", "-c", "screencap -p").start()
+            val process = ProcessBuilder("su", "-c", command).start()
             val buffer = ByteArrayOutputStream()
             process.inputStream.use { input ->
                 val chunk = ByteArray(16 * 1024)
@@ -103,13 +147,16 @@ object RootHelper {
                     buffer.write(chunk, 0, read)
                 }
             }
-            if (!waitForProcess(process, 8000L) || process.exitValue() != 0) {
-                return null
+            if (!waitForProcess(process, timeoutMs)) {
+                return -1 to null
             }
+            val exit = process.exitValue()
+            if (exit != 0) return exit to null
             val bytes = buffer.toByteArray()
-            if (ScreenshotSaver.isValidPngHeader(bytes)) bytes else null
+            val valid = if (ScreenshotSaver.isValidPngHeader(bytes)) bytes else null
+            exit to valid
         } catch (_: Exception) {
-            null
+            -1 to null
         }
     }
 
@@ -135,12 +182,6 @@ object RootHelper {
             false
         } finally {
             mainHandler.removeCallbacks(killer)
-        }
-    }
-
-    private fun showToast(context: Context, resId: Int) {
-        mainHandler.post {
-            Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
         }
     }
 }

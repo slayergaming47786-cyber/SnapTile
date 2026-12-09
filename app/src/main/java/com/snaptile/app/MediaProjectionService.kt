@@ -123,25 +123,16 @@ class MediaProjectionService : Service() {
                 cleanupProjection()
 
                 ioExecutor.execute {
-                    val uri = try {
+                    val saved = try {
                         ScreenshotSaver.saveBitmapToGallery(applicationContext, bitmap)
                     } finally {
                         bitmap.recycle()
                     }
                     mainHandler.post {
-                        if (uri != null) {
-                            NotificationHelper.showSavedNotification(applicationContext, uri)
-                            Toast.makeText(
-                                applicationContext,
-                                R.string.toast_saved,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        if (saved != null) {
+                            FeedbackHelper.notifySaved(applicationContext, saved.uri, saved.mimeType)
                         } else {
-                            Toast.makeText(
-                                applicationContext,
-                                R.string.toast_failed,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            FeedbackHelper.notifyFailure(applicationContext)
                         }
                         stopGracefully()
                     }

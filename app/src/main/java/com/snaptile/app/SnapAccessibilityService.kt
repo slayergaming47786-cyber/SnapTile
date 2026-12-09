@@ -53,12 +53,10 @@ class SnapAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed({
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val ok = performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-                if (!ok) {
-                    Toast.makeText(
-                        applicationContext,
-                        R.string.toast_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                if (ok) {
+                    FeedbackHelper.vibrateOnCapture(applicationContext)
+                } else {
+                    FeedbackHelper.notifyFailure(applicationContext)
                 }
             }
         }, delayMs.coerceAtLeast(0L))

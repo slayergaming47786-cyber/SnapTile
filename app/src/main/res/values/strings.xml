@@ -20,8 +20,12 @@
     <string name="notif_capturing">Capturing screenshot…</string>
     <string name="notif_saved_title">Screenshot saved</string>
     <string name="notif_saved_text">Saved to Pictures/Screenshots</string>
+    <string name="notif_action_share">Share</string>
+    <string name="notif_action_delete">Delete</string>
 
     <string name="toast_saved">Screenshot saved to Gallery</string>
+    <string name="toast_deleted">Screenshot deleted</string>
+    <string name="toast_delete_failed">Could not delete screenshot</string>
     <string name="toast_failed">Could not capture screenshot</string>
     <string name="toast_root_failed">Root screenshot failed — try switching Root Method</string>
     <string name="toast_root_granted">Root access granted! Screen recording won\'t stop.</string>
@@ -37,13 +41,31 @@
     <string name="status_native_off">Accessibility Off — Tap below for 0-popup 1-tap mode</string>
     <string name="status_root_on">Root Mode Active (Safe During Screen Recording)</string>
     <string name="status_legacy">Compatibility Mode (Android %s)</string>
-    <string name="ram_note">Idle RAM: ~0 MB (runs only when tapped)</string>
+    <string name="ram_note">Idle RAM: ~0 MB (runs only when tapped) • Long-press tile for settings</string>
 
     <string name="switch_root_mode">Root Mode (No Screen-Rec Conflict)</string>
-    <string name="switch_root_mode_desc">For rooted Android 5–17+: takes native screenshot without stopping active screen recording</string>
+    <string name="switch_root_mode_desc">For rooted Android 5–17+: takes native screenshot in 1 su call without stopping active screen recording</string>
     <string name="root_method_label">Root Capture Method</string>
     <string name="root_method_keyevent">System Key (Power + Vol Down style)</string>
     <string name="root_method_screencap">Root Screencap (Works on all ROMs)</string>
+
+    <string name="prefs_section_title">Capture &amp; Feedback Options</string>
+    <string name="switch_protect_recording">Screen-Recording Guard</string>
+    <string name="switch_protect_recording_desc">Warn before using MediaProjection (prevents stopping an active recording on Android 5–8 if Root is off)</string>
+    <string name="switch_haptic">Haptic Vibration</string>
+    <string name="switch_haptic_desc">Short 40 ms vibration when a screenshot is captured</string>
+    <string name="switch_silent_capture">Silent / Gaming Mode</string>
+    <string name="switch_silent_capture_desc">Skip saved notification &amp; toast so overlays don\'t appear during recording</string>
+
+    <string name="format_label">Image Format (Screencap / Fallback)</string>
+    <string name="format_png">PNG (Lossless)</string>
+    <string name="format_jpeg">JPEG (92% — Smaller size)</string>
+    <string name="format_webp">WebP (92% — Smallest size)</string>
+
+    <string name="guard_dialog_title">Screen Recording Protection</string>
+    <string name="guard_dialog_message">MediaProjection can stop any active screen recording on Android 5–8. Enable Root Mode in SnapTile to capture without stopping recording, or continue anyway?</string>
+    <string name="guard_dialog_continue">Continue Capture</string>
+    <string name="guard_dialog_settings">Open SnapTile</string>
 
     <string name="btn_add_tile">Add Quick Settings Tile</string>
     <string name="btn_enable_accessibility">Enable 1-Tap Mode (Accessibility)</string>

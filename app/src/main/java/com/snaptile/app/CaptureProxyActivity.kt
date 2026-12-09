@@ -2,6 +2,7 @@ package com.snaptile.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -42,18 +43,6 @@ class CaptureProxyActivity : Activity() {
         val delayMs = if (fromShade) Prefs.getShadeDelayMs(this) else 120L
 
         if (Prefs.isRootEnabled(this)) {
-            if (Prefs.getRootMethod(this) == Prefs.ROOT_METHOD_SCREENCAP &&
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                    REQ_STORAGE
-                )
-                return
-            }
             handler.postDelayed({
                 RootHelper.captureNow(applicationContext)
                 finishSilently()
@@ -71,7 +60,35 @@ class CaptureProxyActivity : Activity() {
             return
         }
 
-        // Fallback / Android 5-8 path: MediaProjection
+        if (Prefs.isProtectRecordingEnabled(this)) {
+            showRecordingGuardDialog(fromShade)
+            return
+        }
+
+        proceedToMediaProjection(fromShade)
+    }
+
+    private fun showRecordingGuardDialog(fromShade: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.guard_dialog_title)
+            .setMessage(R.string.guard_dialog_message)
+            .setPositiveButton(R.string.guard_dialog_continue) { _, _ ->
+                proceedToMediaProjection(fromShade)
+            }
+            .setNeutralButton(R.string.guard_dialog_settings) { _, _ ->
+                startActivity(
+                    Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                finishSilently()
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
+                finishSilently()
+            }
+            .setOnCancelListener { finishSilently() }
+            .show()
+    }
+
+    private fun proceedToMediaProjection(fromShade: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             != PackageManager.PERMISSION_GRANTED
@@ -84,7 +101,6 @@ class CaptureProxyActivity : Activity() {
             return
         }
 
-        // Wait briefly if launched from shade so the system projection prompt isn't obscured.
         handler.postDelayed({ requestProjection() }, if (fromShade) 150L else 0L)
     }
 
@@ -103,12 +119,7 @@ class CaptureProxyActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_STORAGE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (Prefs.isRootEnabled(this)) {
-                    RootHelper.captureNow(applicationContext)
-                    finishSilently()
-                } else {
-                    requestProjection()
-                }
+                requestProjection()
             } else {
                 Toast.makeText(this, R.string.toast_storage_denied, Toast.LENGTH_SHORT).show()
                 finishSilently()

@@ -102,16 +102,42 @@ object NotificationHelper {
             .build()
     }
 
-    fun showSavedNotification(context: Context, imageUri: Uri) {
+    fun showSavedNotification(context: Context, imageUri: Uri, mimeType: String = "image/png") {
         ensureChannels(context)
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(imageUri, "image/png")
+            setDataAndType(imageUri, mimeType)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val pendingIntent = PendingIntent.getActivity(
+        val viewPendingIntent = PendingIntent.getActivity(
             context,
             NOTIF_ID_SAVED,
             viewIntent,
+            immutableFlags(PendingIntent.FLAG_UPDATE_CURRENT)
+        )
+
+        val shareBase = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, imageUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val shareIntent = Intent.createChooser(shareBase, context.getString(R.string.notif_action_share)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val sharePendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIF_ID_SAVED + 1,
+            shareIntent,
+            immutableFlags(PendingIntent.FLAG_UPDATE_CURRENT)
+        )
+
+        val deleteIntent = Intent(context, ScreenshotActionReceiver::class.java).apply {
+            action = ScreenshotActionReceiver.ACTION_DELETE
+            putExtra(ScreenshotActionReceiver.EXTRA_URI, imageUri)
+        }
+        val deletePendingIntent = PendingIntent.getBroadcast(
+            context,
+            NOTIF_ID_SAVED + 2,
+            deleteIntent,
             immutableFlags(PendingIntent.FLAG_UPDATE_CURRENT)
         )
 
@@ -119,10 +145,12 @@ object NotificationHelper {
             .setSmallIcon(R.drawable.ic_tile_screenshot)
             .setContentTitle(context.getString(R.string.notif_saved_title))
             .setContentText(context.getString(R.string.notif_saved_text))
-            .setContentIntent(pendingIntent)
+            .setContentIntent(viewPendingIntent)
             .setAutoCancel(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(0, context.getString(R.string.notif_action_share), sharePendingIntent)
+            .addAction(0, context.getString(R.string.notif_action_delete), deletePendingIntent)
             .build()
 
         if (canPostNotifications(context)) {

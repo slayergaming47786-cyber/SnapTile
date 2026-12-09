@@ -38,6 +38,13 @@ class MainActivity : Activity() {
     private lateinit var rgRootMethod: RadioGroup
     private lateinit var rbRootKeyevent: RadioButton
     private lateinit var rbRootScreencap: RadioButton
+    private lateinit var switchProtectRecording: Switch
+    private lateinit var switchHaptic: Switch
+    private lateinit var switchSilentCapture: Switch
+    private lateinit var rgFormat: RadioGroup
+    private lateinit var rbFormatPng: RadioButton
+    private lateinit var rbFormatJpeg: RadioButton
+    private lateinit var rbFormatWebp: RadioButton
     private lateinit var switchNotifTrigger: Switch
     private lateinit var btnAddShortcut: Button
     private lateinit var btnTestCapture: Button
@@ -62,6 +69,13 @@ class MainActivity : Activity() {
         rgRootMethod = findViewById(R.id.rg_root_method)
         rbRootKeyevent = findViewById(R.id.rb_root_keyevent)
         rbRootScreencap = findViewById(R.id.rb_root_screencap)
+        switchProtectRecording = findViewById(R.id.switch_protect_recording)
+        switchHaptic = findViewById(R.id.switch_haptic)
+        switchSilentCapture = findViewById(R.id.switch_silent_capture)
+        rgFormat = findViewById(R.id.rg_format)
+        rbFormatPng = findViewById(R.id.rb_format_png)
+        rbFormatJpeg = findViewById(R.id.rb_format_jpeg)
+        rbFormatWebp = findViewById(R.id.rb_format_webp)
         switchNotifTrigger = findViewById(R.id.switch_notif_trigger)
         btnAddShortcut = findViewById(R.id.btn_add_shortcut)
         btnTestCapture = findViewById(R.id.btn_test_capture)
@@ -107,9 +121,7 @@ class MainActivity : Activity() {
                         }
                     } else {
                         Prefs.setRootEnabled(this, false)
-                        syncingSwitch = true
-                        switchRootMode.isChecked = false
-                        syncingSwitch = false
+                        syncSwitch(switchRootMode, false)
                         Toast.makeText(this, R.string.toast_root_denied, Toast.LENGTH_SHORT).show()
                     }
                     refreshUi()
@@ -133,6 +145,31 @@ class MainActivity : Activity() {
             }
         }
 
+        switchProtectRecording.setOnCheckedChangeListener { _, isChecked ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            Prefs.setProtectRecordingEnabled(this, isChecked)
+        }
+
+        switchHaptic.setOnCheckedChangeListener { _, isChecked ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            Prefs.setHapticEnabled(this, isChecked)
+        }
+
+        switchSilentCapture.setOnCheckedChangeListener { _, isChecked ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            Prefs.setSilentCaptureEnabled(this, isChecked)
+        }
+
+        rgFormat.setOnCheckedChangeListener { _, checkedId ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
+            val format = when (checkedId) {
+                R.id.rb_format_jpeg -> Prefs.FORMAT_JPEG
+                R.id.rb_format_webp -> Prefs.FORMAT_WEBP
+                else -> Prefs.FORMAT_PNG
+            }
+            Prefs.setImageFormat(this, format)
+        }
+
         switchNotifTrigger.setOnCheckedChangeListener { _, isChecked ->
             if (syncingSwitch) return@setOnCheckedChangeListener
             Prefs.setNotifTriggerEnabled(this, isChecked)
@@ -150,6 +187,7 @@ class MainActivity : Activity() {
         }
 
         rgDelay.setOnCheckedChangeListener { _, checkedId ->
+            if (syncingSwitch) return@setOnCheckedChangeListener
             val delay = when (checkedId) {
                 R.id.rb_delay_fast -> 200L
                 R.id.rb_delay_slow -> 550L
@@ -160,16 +198,21 @@ class MainActivity : Activity() {
     }
 
     private fun bindSelections() {
+        syncingSwitch = true
         when (Prefs.getShadeDelayMs(this)) {
             200L -> rbDelayFast.isChecked = true
             550L -> rbDelaySlow.isChecked = true
             else -> rbDelayNormal.isChecked = true
         }
-        syncingSwitch = true
         if (Prefs.getRootMethod(this) == Prefs.ROOT_METHOD_SCREENCAP) {
             rbRootScreencap.isChecked = true
         } else {
             rbRootKeyevent.isChecked = true
+        }
+        when (Prefs.getImageFormat(this)) {
+            Prefs.FORMAT_JPEG -> rbFormatJpeg.isChecked = true
+            Prefs.FORMAT_WEBP -> rbFormatWebp.isChecked = true
+            else -> rbFormatPng.isChecked = true
         }
         syncingSwitch = false
     }
@@ -178,7 +221,6 @@ class MainActivity : Activity() {
         val sdk = Build.VERSION.SDK_INT
         val rootEnabled = Prefs.isRootEnabled(this)
 
-        // Quick Settings Tile availability (Android 7.0+ / API 24+)
         if (sdk >= Build.VERSION_CODES.N) {
             btnAddTile.visibility = View.VISIBLE
             tvQsManualHint.visibility =
@@ -188,15 +230,13 @@ class MainActivity : Activity() {
             tvQsManualHint.visibility = View.GONE
         }
 
-        // Sync root switch and method visibility
-        if (switchRootMode.isChecked != rootEnabled) {
-            syncingSwitch = true
-            switchRootMode.isChecked = rootEnabled
-            syncingSwitch = false
-        }
+        syncSwitch(switchRootMode, rootEnabled)
         layoutRootMethods.visibility = if (rootEnabled) View.VISIBLE else View.GONE
 
-        // Status badge & Accessibility controls
+        syncSwitch(switchProtectRecording, Prefs.isProtectRecordingEnabled(this))
+        syncSwitch(switchHaptic, Prefs.isHapticEnabled(this))
+        syncSwitch(switchSilentCapture, Prefs.isSilentCaptureEnabled(this))
+
         if (rootEnabled) {
             tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_ok)
             tvStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.snaptile_badge_ok_fg))
@@ -232,15 +272,18 @@ class MainActivity : Activity() {
             tvRestrictedHint.visibility = View.GONE
         }
 
-        // Sync notification switch without retriggering listener
         val notifEnabled = Prefs.isNotifTriggerEnabled(this)
-        if (switchNotifTrigger.isChecked != notifEnabled) {
-            syncingSwitch = true
-            switchNotifTrigger.isChecked = notifEnabled
-            syncingSwitch = false
-        }
+        syncSwitch(switchNotifTrigger, notifEnabled)
         if (notifEnabled) {
             NotificationHelper.showTriggerNotification(this)
+        }
+    }
+
+    private fun syncSwitch(target: Switch, checked: Boolean) {
+        if (target.isChecked != checked) {
+            syncingSwitch = true
+            target.isChecked = checked
+            syncingSwitch = false
         }
     }
 
@@ -311,9 +354,7 @@ class MainActivity : Activity() {
                 NotificationHelper.showTriggerNotification(this)
             } else {
                 Prefs.setNotifTriggerEnabled(this, false)
-                syncingSwitch = true
-                switchNotifTrigger.isChecked = false
-                syncingSwitch = false
+                syncSwitch(switchNotifTrigger, false)
             }
         } else if (requestCode == REQ_STORAGE) {
             if (grantResults.isEmpty() || grantResults[0] != PackageManager.PERMISSION_GRANTED) {

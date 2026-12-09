@@ -4,26 +4,26 @@ Ultra-lightweight 1-tap Screenshot Tile for **Android 5.0 (API 21)** through **A
 
 ## Features
 
-- **Quick Settings Tile (Android 7.0 – 17+):** Adds a native **Screenshot** tile right alongside Wi-Fi, Mobile Data, and Bluetooth. Includes 1-tap tile addition on Android 13+.
-- **1-Tap Silent Native Capture (Android 9.0 – 17+):** Uses a minimal `AccessibilityService` (`GLOBAL_ACTION_TAKE_SCREENSHOT`, no window content access) so screenshots capture with native OS animation/preview, save directly to Gallery (`Pictures/Screenshots`), and use near-zero idle RAM.
-- **Root Mode (Android 5.0 – 17+, Safe During Screen Recording):** Uses root (`su`) so taking a screenshot never touches `MediaProjection` and never interrupts an active screen recorder (ideal for rooted Android 5–8.1 phones):
-  - **System Key (`input keyevent 120`):** Triggers Android's native `Power + Volume Down` screenshot pipeline directly.
-  - **Root Screencap (`screencap -p`):** Captures raw PNG bytes from SurfaceFlinger and saves straight to `Pictures/Screenshots` in Gallery (works on all ROMs).
-- **Automatic Compatibility Fallback (Android 5.0 – 8.1 & non-Accessibility/non-Root mode):** Uses an on-demand `MediaProjection` capture service that grabs one frame, saves the PNG to `Pictures/Screenshots` in Gallery, and immediately stops itself (`stopSelf()`).
-- **Android 5–6 Trigger Options:** Optional zero-service persistent **Notification Quick Button**, **1x1 Home Screen Widget**, and **Pinned Home Screen Shortcut**.
-- **Near-Zero RAM:** Zero heavy UI libraries (`AppCompat`, `Compose`, `Material` omitted), no background polling services, and no view-tree inspection.
+- **Quick Settings Tile (Android 7.0 – 17+):** Native **Screenshot** tile alongside Wi-Fi, Mobile Data, and Bluetooth. Tap to capture, **long-press** to open SnapTile preferences (`QS_TILE_PREFERENCES`), and 1-tap add on Android 13+.
+- **1-Tap Silent Native Capture (Android 9.0 – 17+):** Minimal `AccessibilityService` (`GLOBAL_ACTION_TAKE_SCREENSHOT`, `canRetrieveWindowContent="false"`) for native screenshots with near-zero idle RAM.
+- **Root Mode (Android 5.0 – 17+, Safe During Screen Recording):** Executes collapse + delay + capture in a **single `su` call** so active screen recording never stops and Magisk superuser toasts don't double-fire:
+  - **System Key (`input keyevent 120`):** Triggers Android's native `Power + Volume Down` screenshot flow.
+  - **Root Screencap (`screencap -p`):** Captures directly from SurfaceFlinger with automatic root save fallback if storage permission isn't granted on Android 5–9.
+- **Screen-Recording Guard:** Warns before starting `MediaProjection` on Android 5–8 if Root Mode is off, preventing accidental interruption of active screen recordings.
+- **Capture & Feedback Options:** Choose **PNG / JPEG / WebP**, **40 ms Haptic Vibration**, **Silent / Gaming Mode** (no overlay toast/notification), and **Share / Delete** action buttons directly on the saved screenshot notification.
+- **Tiny Minified Release APK:** Built with R8 minification & resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`).
 
 ## Setup
 
-1. Download `app-debug.apk` from **GitHub Actions** artifacts (`SnapTile-Debug-APK`) and install it.
+1. Download `SnapTile-v1.2.0.apk` from **GitHub Releases** and install it.
 2. Open **SnapTile**:
-   - **Android 7–17+:** Tap **Add Quick Settings Tile** (on Android 7–12, drag the *Screenshot* tile from Quick Settings Edit mode).
-   - **Android 9–17+:** Tap **Enable 1-Tap Mode (Accessibility)** once for silent 1-tap screenshots without OS projection popups.
-     - *Android 13+ sideload note:* If the Accessibility toggle is greyed out, tap **Open App Info** → 3-dot menu (top-right) → **Allow restricted settings**.
-   - **Android 5–6:** Enable **Notification Quick Button** and/or tap **Add Home Screen Shortcut** (or place the 1x1 **Screenshot** widget).
+   - **Rooted phones (Android 5–17+, recommended for Android 8.1 while screen recording):** Turn ON **Root Mode (No Screen-Rec Conflict)** and grant superuser access.
+   - **Non-root Android 9–17+:** Tap **Enable 1-Tap Mode (Accessibility)**. *(Android 13+ sideload tip: App Info → 3-dot menu → **Allow restricted settings**.)*
+   - **Android 7–17+:** Tap **Add Quick Settings Tile** (or drag *Screenshot* from Quick Settings Edit mode on Android 7–12).
+   - **Android 5–6:** Enable **Notification Quick Button** and/or add the **Home Screen Shortcut** / 1x1 widget.
 
 ## Build Locally
 
 ```bash
-gradle testDebugUnitTest lintDebug assembleDebug
+gradle testDebugUnitTest lintDebug assembleRelease
 ```
