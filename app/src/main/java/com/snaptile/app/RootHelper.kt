@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object RootHelper {
 
     private const val EXIT_COLLAPSE_UNSUPPORTED = 42
-    private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor by lazy { Executors.newSingleThreadExecutor() }
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     fun formatSleepSeconds(delayMs: Long): String {
         val clamped = delayMs.coerceAtLeast(100L)
