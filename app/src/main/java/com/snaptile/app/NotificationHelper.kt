@@ -1,14 +1,17 @@
 package com.snaptile.app
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 object NotificationHelper {
     const val CHANNEL_TRIGGER = "snaptile_trigger"
@@ -78,10 +81,8 @@ object NotificationHelper {
             )
             .build()
 
-        try {
+        if (canPostNotifications(context)) {
             manager(context).notify(NOTIF_ID_TRIGGER, notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted on Android 13+
         }
     }
 
@@ -124,11 +125,15 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-        try {
+        if (canPostNotifications(context)) {
             manager(context).notify(NOTIF_ID_SAVED, notification)
-        } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted on Android 13+
         }
+    }
+
+    private fun canPostNotifications(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     fun immutableFlags(baseFlags: Int): Int {

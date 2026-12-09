@@ -41,11 +41,6 @@ class CaptureProxyActivity : Activity() {
         val fromShade = triggerIntent?.getBooleanExtra(EXTRA_FROM_SHADE, true) ?: true
         val delayMs = if (fromShade) Prefs.getShadeDelayMs(this) else 120L
 
-        if (fromShade && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            @Suppress("DEPRECATION")
-            sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
-        }
-
         val accessibility = SnapAccessibilityService.instance
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && accessibility != null) {
             accessibility.captureNativeScreenshot(
